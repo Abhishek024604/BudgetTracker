@@ -214,6 +214,28 @@ async def update_category_budget(category_id: str, update: BudgetLimitUpdate):
         raise HTTPException(status_code=400, detail=str(e))
 
 
+# Settings Endpoints
+@api_router.get("/settings/budget")
+async def get_budget_settings():
+    settings = await db.settings.find_one({"type": "budget"})
+    if not settings:
+        # Return default value if not set
+        return {"totalBudgetLimit": 0}
+    return {"totalBudgetLimit": settings.get("totalBudgetLimit", 0)}
+
+@api_router.put("/settings/budget")
+async def update_budget_settings(settings: Settings):
+    try:
+        await db.settings.update_one(
+            {"type": "budget"},
+            {"$set": {"totalBudgetLimit": settings.totalBudgetLimit}},
+            upsert=True
+        )
+        return {"message": "Total budget limit updated successfully"}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
 # Root endpoint
 @api_router.get("/")
 async def root():
