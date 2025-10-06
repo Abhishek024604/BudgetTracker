@@ -15,13 +15,31 @@ const BudgetLimits = () => {
   const [editValue, setEditValue] = useState('');
   const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7));
 
+  const [loading, setLoading] = useState(true);
+
   useEffect(() => {
     loadData();
   }, []);
 
-  const loadData = () => {
-    setCategories(getCategories());
-    setTransactions(getTransactions());
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      const [categoriesData, transactionsData] = await Promise.all([
+        getCategories(),
+        getTransactions()
+      ]);
+      setCategories(categoriesData);
+      setTransactions(transactionsData);
+    } catch (error) {
+      console.error('Error loading data:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to load budget data',
+        variant: 'destructive',
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleEdit = (category) => {
