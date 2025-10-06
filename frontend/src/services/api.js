@@ -39,3 +39,14 @@ export const updateCategoryBudget = async (id, budgetLimit) => {
   const response = await axios.put(`${API}/categories/${id}/budget`, { budgetLimit });
   return response.data;
 };
+
+// Settings API
+export const getBudgetSettings = async () => {
+  const response = await axios.get(`${API}/settings/budget`);
+  return response.data;
+};
+
+export const updateBudgetSettings = async (totalBudgetLimit) => {
+  const response = await axios.put(`${API}/settings/budget`, { totalBudgetLimit });
+  return response.data;
+};
