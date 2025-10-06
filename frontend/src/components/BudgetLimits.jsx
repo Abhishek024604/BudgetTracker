@@ -27,12 +27,14 @@ const BudgetLimits = () => {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [categoriesData, transactionsData] = await Promise.all([
+      const [categoriesData, transactionsData, budgetSettings] = await Promise.all([
         getCategories(),
-        getTransactions()
+        getTransactions(),
+        getBudgetSettings()
       ]);
       setCategories(categoriesData);
       setTransactions(transactionsData);
+      setTotalBudgetLimit(budgetSettings.totalBudgetLimit || 0);
     } catch (error) {
       console.error('Error loading data:', error);
       toast({
