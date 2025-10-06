@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { getTransactions, getCategories, deleteTransaction } from '../mock';
+import { getTransactions, getCategories, deleteTransaction } from '../services/api';
 import { Trash2, TrendingUp, TrendingDown, Calendar, Search, Filter } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
@@ -11,6 +11,7 @@ const TransactionList = () => {
   const { toast } = useToast();
   const [transactions, setTransactions] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState('all');
   const [filterCategory, setFilterCategory] = useState('all');
@@ -23,18 +24,43 @@ const TransactionList = () => {
     loadData();
   }, []);
 
-  const loadData = () => {
-    setTransactions(getTransactions());
-    setCategories(getCategories());
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      const [transactionsData, categoriesData] = await Promise.all([
+        getTransactions(),
+        getCategories()
+      ]);
+      setTransactions(transactionsData);
+      setCategories(categoriesData);
+    } catch (error) {
+      console.error('Error loading data:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to load transactions',
+        variant: 'destructive',
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleDelete = (id) => {
-    deleteTransaction(id);
-    loadData();
-    toast({
-      title: 'Success',
-      description: 'Transaction deleted successfully',
-    });
+  const handleDelete = async (id) => {
+    try {
+      await deleteTransaction(id);
+      loadData();
+      toast({
+        title: 'Success',
+        description: 'Transaction deleted successfully',
+      });
+    } catch (error) {
+      console.error('Error deleting transaction:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to delete transaction',
+        variant: 'destructive',
+      });
+    }
   };
 
   // Filter and search transactions
@@ -76,6 +102,17 @@ const TransactionList = () => {
   const totalExpense = filteredTransactions
     .filter(t => t.type === 'expense')
     .reduce((sum, t) => sum + t.amount, 0);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading transactions...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

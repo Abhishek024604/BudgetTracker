@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getCategories, saveCategory, deleteCategory } from '../mock';
+import { getCategories, createCategory, deleteCategory } from '../services/api';
 import { FolderOpen, Plus, Trash2, Tag } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
@@ -11,6 +11,7 @@ import { useToast } from '../hooks/use-toast';
 const Categories = () => {
   const { toast } = useToast();
   const [categories, setCategories] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
@@ -21,11 +22,24 @@ const Categories = () => {
     loadCategories();
   }, []);
 
-  const loadCategories = () => {
-    setCategories(getCategories());
+  const loadCategories = async () => {
+    try {
+      setLoading(true);
+      const data = await getCategories();
+      setCategories(data);
+    } catch (error) {
+      console.error('Error loading categories:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to load categories',
+        variant: 'destructive',
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     
     if (!formData.name.trim()) {
@@ -37,40 +51,42 @@ const Categories = () => {
       return;
     }
 
-    // Check if category already exists
-    if (categories.some(cat => cat.name.toLowerCase() === formData.name.toLowerCase())) {
+    try {
+      await createCategory(formData);
+      
+      toast({
+        title: 'Success',
+        description: 'Category created successfully',
+      });
+
+      setFormData({ name: '', type: 'expense' });
+      setShowForm(false);
+      loadCategories();
+    } catch (error) {
+      console.error('Error creating category:', error);
+      const errorMessage = error.response?.data?.detail || 'Failed to create category';
       toast({
         title: 'Error',
-        description: 'Category already exists',
+        description: errorMessage,
         variant: 'destructive',
       });
-      return;
     }
-
-    saveCategory(formData);
-    
-    toast({
-      title: 'Success',
-      description: 'Category created successfully',
-    });
-
-    setFormData({ name: '', type: 'expense' });
-    setShowForm(false);
-    loadCategories();
   };
 
-  const handleDelete = (id) => {
-    const success = deleteCategory(id);
-    if (success) {
+  const handleDelete = async (id) => {
+    try {
+      await deleteCategory(id);
       loadCategories();
       toast({
         title: 'Success',
         description: 'Category deleted successfully',
       });
-    } else {
+    } catch (error) {
+      console.error('Error deleting category:', error);
+      const errorMessage = error.response?.data?.detail || 'Failed to delete category';
       toast({
         title: 'Error',
-        description: 'Cannot delete predefined categories',
+        description: errorMessage,
         variant: 'destructive',
       });
     }
@@ -78,6 +94,17 @@ const Categories = () => {
 
   const incomeCategories = categories.filter(cat => cat.type === 'income');
   const expenseCategories = categories.filter(cat => cat.type === 'expense');
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading categories...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
