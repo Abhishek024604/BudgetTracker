@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { getCategories, getTransactions, updateCategoryBudget } from '../mock';
+import { getCategories, getTransactions, updateCategoryBudget } from '../services/api';
 import { Target, DollarSign, AlertCircle, TrendingUp, Edit2, Check, X } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
