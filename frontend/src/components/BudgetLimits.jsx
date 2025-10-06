@@ -87,6 +87,46 @@ const BudgetLimits = () => {
     setEditValue('');
   };
 
+  const handleEditTotalBudget = () => {
+    setEditingTotalBudget(true);
+    setTotalBudgetEditValue(totalBudgetLimit);
+  };
+
+  const handleSaveTotalBudget = async () => {
+    const value = parseFloat(totalBudgetEditValue);
+    if (isNaN(value) || value < 0) {
+      toast({
+        title: 'Error',
+        description: 'Please enter a valid positive number',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    try {
+      await updateBudgetSettings(value);
+      setTotalBudgetLimit(value);
+      setEditingTotalBudget(false);
+      
+      toast({
+        title: 'Success',
+        description: 'Total budget limit updated successfully',
+      });
+    } catch (error) {
+      console.error('Error updating total budget:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to update total budget limit',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const handleCancelTotalBudget = () => {
+    setEditingTotalBudget(false);
+    setTotalBudgetEditValue('');
+  };
+
   // Calculate spending for current month
   const monthlySpending = useMemo(() => {
     const spending = {};
