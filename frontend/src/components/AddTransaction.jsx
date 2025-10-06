@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { saveTransaction } from '../mock';
+import { createTransaction } from '../services/api';
 import { Plus, DollarSign, FileText, Calendar, Tag } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
@@ -11,6 +11,7 @@ import { useToast } from '../hooks/use-toast';
 
 const AddTransaction = ({ onTransactionAdded, categories }) => {
   const { toast } = useToast();
+  const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     type: 'expense',
     amount: '',
@@ -19,7 +20,7 @@ const AddTransaction = ({ onTransactionAdded, categories }) => {
     description: '',
   });
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     
     if (!formData.amount || !formData.category) {
@@ -31,28 +32,40 @@ const AddTransaction = ({ onTransactionAdded, categories }) => {
       return;
     }
 
-    const transaction = {
-      ...formData,
-      amount: parseFloat(formData.amount),
-    };
+    try {
+      setLoading(true);
+      const transaction = {
+        ...formData,
+        amount: parseFloat(formData.amount),
+      };
 
-    saveTransaction(transaction);
-    
-    toast({
-      title: 'Success',
-      description: `${formData.type === 'income' ? 'Income' : 'Expense'} added successfully`,
-    });
+      await createTransaction(transaction);
+      
+      toast({
+        title: 'Success',
+        description: `${formData.type === 'income' ? 'Income' : 'Expense'} added successfully`,
+      });
 
-    // Reset form
-    setFormData({
-      type: 'expense',
-      amount: '',
-      category: '',
-      date: new Date().toISOString().slice(0, 10),
-      description: '',
-    });
+      // Reset form
+      setFormData({
+        type: 'expense',
+        amount: '',
+        category: '',
+        date: new Date().toISOString().slice(0, 10),
+        description: '',
+      });
 
-    onTransactionAdded();
+      onTransactionAdded();
+    } catch (error) {
+      console.error('Error creating transaction:', error);
+      toast({
+        title: 'Error',
+        description: error.response?.data?.detail || 'Failed to add transaction',
+        variant: 'destructive',
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleChange = (field, value) => {
@@ -110,6 +123,7 @@ const AddTransaction = ({ onTransactionAdded, categories }) => {
                   onChange={(e) => handleChange('amount', e.target.value)}
                   className="pl-9"
                   required
+                  disabled={loading}
                 />
               </div>
             </div>
@@ -146,6 +160,7 @@ const AddTransaction = ({ onTransactionAdded, categories }) => {
                   onChange={(e) => handleChange('date', e.target.value)}
                   className="pl-9"
                   required
+                  disabled={loading}
                 />
               </div>
             </div>
@@ -162,6 +177,7 @@ const AddTransaction = ({ onTransactionAdded, categories }) => {
                 value={formData.description}
                 onChange={(e) => handleChange('description', e.target.value)}
                 className="pl-9 min-h-[80px] resize-none"
+                disabled={loading}
               />
             </div>
           </div>
@@ -169,9 +185,19 @@ const AddTransaction = ({ onTransactionAdded, categories }) => {
           <Button
             type="submit"
             className="w-full bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white transition-all"
+            disabled={loading}
           >
-            <Plus className="w-4 h-4 mr-2" />
-            Add {formData.type === 'income' ? 'Income' : 'Expense'}
+            {loading ? (
+              <>
+                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2"></div>
+                Adding...
+              </>
+            ) : (
+              <>
+                <Plus className="w-4 h-4 mr-2" />
+                Add {formData.type === 'income' ? 'Income' : 'Expense'}
+              </>
+            )}
           </Button>
         </form>
       </CardContent>

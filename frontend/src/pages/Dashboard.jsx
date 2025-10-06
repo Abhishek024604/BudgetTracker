@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { getTransactions, getCategories } from '../mock';
+import { getTransactions, getCategories } from '../services/api';
 import AddTransaction from '../components/AddTransaction';
 import Charts from '../components/Charts';
 import { TrendingUp, TrendingDown, DollarSign, AlertCircle, Calendar } from 'lucide-react';
@@ -10,14 +10,26 @@ const Dashboard = () => {
   const [transactions, setTransactions] = useState([]);
   const [categories, setCategories] = useState([]);
   const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     loadData();
   }, []);
 
-  const loadData = () => {
-    setTransactions(getTransactions());
-    setCategories(getCategories());
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      const [transactionsData, categoriesData] = await Promise.all([
+        getTransactions(),
+        getCategories()
+      ]);
+      setTransactions(transactionsData);
+      setCategories(categoriesData);
+    } catch (error) {
+      console.error('Error loading data:', error);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleTransactionAdded = () => {
@@ -86,6 +98,17 @@ const Dashboard = () => {
     }
     return options;
   }, []);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading dashboard...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
