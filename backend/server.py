@@ -75,6 +75,15 @@ class BudgetLimitUpdate(BaseModel):
             raise ValueError('Budget limit must be non-negative')
         return v
 
+class Settings(BaseModel):
+    totalBudgetLimit: float
+
+    @validator('totalBudgetLimit')
+    def validate_total_budget(cls, v):
+        if v < 0:
+            raise ValueError('Total budget limit must be non-negative')
+        return v
+
 
 # Initialize predefined categories
 async def initialize_categories():
