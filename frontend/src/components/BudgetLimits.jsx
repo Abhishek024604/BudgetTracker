@@ -214,9 +214,22 @@ const BudgetLimits = () => {
       {/* Overall Budget Summary */}
       <Card className="bg-gradient-to-br from-blue-50 to-indigo-50 border-blue-200 shadow-sm">
         <CardHeader className="border-b border-blue-100">
-          <CardTitle className="flex items-center gap-2 text-blue-800">
-            <Target className="w-5 h-5" />
-            Overall Budget
+          <CardTitle className="flex items-center justify-between text-blue-800">
+            <div className="flex items-center gap-2">
+              <Target className="w-5 h-5" />
+              Overall Budget
+            </div>
+            {!editingTotalBudget && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={handleEditTotalBudget}
+                className="text-blue-600 border-blue-300 hover:bg-blue-100"
+              >
+                <Edit2 className="w-4 h-4 mr-1" />
+                Edit Total Budget
+              </Button>
+            )}
           </CardTitle>
         </CardHeader>
         <CardContent className="pt-6">
@@ -228,7 +241,38 @@ const BudgetLimits = () => {
               </div>
               <div className="text-right">
                 <p className="text-sm text-blue-600">Total Budget</p>
-                <p className="text-3xl font-bold text-blue-800">${totalBudget.toFixed(2)}</p>
+                {editingTotalBudget ? (
+                  <div className="flex items-center gap-2 mt-2">
+                    <div className="relative">
+                      <DollarSign className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                      <Input
+                        type="number"
+                        step="0.01"
+                        value={totalBudgetEditValue}
+                        onChange={(e) => setTotalBudgetEditValue(e.target.value)}
+                        className="w-40 pl-7 h-10 text-right"
+                        autoFocus
+                      />
+                    </div>
+                    <Button
+                      size="sm"
+                      onClick={handleSaveTotalBudget}
+                      className="h-10 bg-green-600 hover:bg-green-700 text-white"
+                    >
+                      <Check className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={handleCancelTotalBudget}
+                      className="h-10"
+                    >
+                      <X className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="text-3xl font-bold text-blue-800">${totalBudget.toFixed(2)}</p>
+                )}
               </div>
             </div>
             <div className="space-y-2">
