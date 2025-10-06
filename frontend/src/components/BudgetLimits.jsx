@@ -47,7 +47,7 @@ const BudgetLimits = () => {
     setEditValue(category.budgetLimit || '');
   };
 
-  const handleSave = (categoryId) => {
+  const handleSave = async (categoryId) => {
     const value = parseFloat(editValue);
     if (isNaN(value) || value < 0) {
       toast({
@@ -58,14 +58,23 @@ const BudgetLimits = () => {
       return;
     }
 
-    updateCategoryBudget(categoryId, value);
-    setEditingId(null);
-    loadData();
-    
-    toast({
-      title: 'Success',
-      description: 'Budget limit updated successfully',
-    });
+    try {
+      await updateCategoryBudget(categoryId, value);
+      setEditingId(null);
+      loadData();
+      
+      toast({
+        title: 'Success',
+        description: 'Budget limit updated successfully',
+      });
+    } catch (error) {
+      console.error('Error updating budget:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to update budget limit',
+        variant: 'destructive',
+      });
+    }
   };
 
   const handleCancel = () => {
