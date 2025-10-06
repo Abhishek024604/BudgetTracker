@@ -14,6 +14,9 @@ const BudgetLimits = () => {
   const [editingId, setEditingId] = useState(null);
   const [editValue, setEditValue] = useState('');
   const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [totalBudgetLimit, setTotalBudgetLimit] = useState(0);
+  const [editingTotalBudget, setEditingTotalBudget] = useState(false);
+  const [totalBudgetEditValue, setTotalBudgetEditValue] = useState('');
 
   const [loading, setLoading] = useState(true);
 
