@@ -1,14 +1,14 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field
-from typing import List
-import uuid
+from pydantic import BaseModel, Field, validator
+from typing import List, Optional
 from datetime import datetime
+from bson import ObjectId
 
 
 ROOT_DIR = Path(__file__).parent
@@ -27,30 +27,188 @@ api_router = APIRouter(prefix="/api")
 
 
 # Define Models
-class StatusCheck(BaseModel):
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
+class TransactionCreate(BaseModel):
+    type: str
+    amount: float
+    category: str
+    date: str
+    description: str
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+    @validator('type')
+    def validate_type(cls, v):
+        if v not in ['income', 'expense']:
+            raise ValueError('Type must be income or expense')
+        return v
 
-# Add your routes to the router instead of directly to app
+    @validator('amount')
+    def validate_amount(cls, v):
+        if v <= 0:
+            raise ValueError('Amount must be positive')
+        return v
+
+class Transaction(TransactionCreate):
+    id: str
+    createdAt: datetime = Field(default_factory=datetime.utcnow)
+
+class CategoryCreate(BaseModel):
+    name: str
+    type: str
+    budgetLimit: Optional[float] = None
+
+    @validator('type')
+    def validate_type(cls, v):
+        if v not in ['income', 'expense']:
+            raise ValueError('Type must be income or expense')
+        return v
+
+class Category(CategoryCreate):
+    id: str
+    isCustom: bool = True
+    createdAt: datetime = Field(default_factory=datetime.utcnow)
+
+class BudgetLimitUpdate(BaseModel):
+    budgetLimit: float
+
+    @validator('budgetLimit')
+    def validate_budget(cls, v):
+        if v < 0:
+            raise ValueError('Budget limit must be non-negative')
+        return v
+
+
+# Initialize predefined categories
+async def initialize_categories():
+    existing_count = await db.categories.count_documents({})
+    if existing_count == 0:
+        predefined_categories = [
+            {"name": "Food & Dining", "type": "expense", "isCustom": False, "budgetLimit": 500, "createdAt": datetime.utcnow()},
+            {"name": "Transportation", "type": "expense", "isCustom": False, "budgetLimit": 200, "createdAt": datetime.utcnow()},
+            {"name": "Utilities", "type": "expense", "isCustom": False, "budgetLimit": 150, "createdAt": datetime.utcnow()},
+            {"name": "Entertainment", "type": "expense", "isCustom": False, "budgetLimit": 100, "createdAt": datetime.utcnow()},
+            {"name": "Healthcare", "type": "expense", "isCustom": False, "budgetLimit": 200, "createdAt": datetime.utcnow()},
+            {"name": "Shopping", "type": "expense", "isCustom": False, "budgetLimit": 300, "createdAt": datetime.utcnow()},
+            {"name": "Salary", "type": "income", "isCustom": False, "budgetLimit": None, "createdAt": datetime.utcnow()},
+            {"name": "Freelance", "type": "income", "isCustom": False, "budgetLimit": None, "createdAt": datetime.utcnow()},
+            {"name": "Investment Returns", "type": "income", "isCustom": False, "budgetLimit": None, "createdAt": datetime.utcnow()},
+        ]
+        await db.categories.insert_many(predefined_categories)
+        logger.info("Initialized predefined categories")
+
+
+# Transactions Endpoints
+@api_router.get("/transactions", response_model=List[Transaction])
+async def get_transactions():
+    transactions = await db.transactions.find().to_list(1000)
+    return [
+        Transaction(
+            id=str(t["_id"]),
+            type=t["type"],
+            amount=t["amount"],
+            category=t["category"],
+            date=t["date"],
+            description=t["description"],
+            createdAt=t.get("createdAt", datetime.utcnow())
+        )
+        for t in transactions
+    ]
+
+@api_router.post("/transactions", response_model=Transaction)
+async def create_transaction(transaction: TransactionCreate):
+    transaction_dict = transaction.dict()
+    transaction_dict["createdAt"] = datetime.utcnow()
+    
+    result = await db.transactions.insert_one(transaction_dict)
+    
+    return Transaction(
+        id=str(result.inserted_id),
+        **transaction.dict(),
+        createdAt=transaction_dict["createdAt"]
+    )
+
+@api_router.delete("/transactions/{transaction_id}")
+async def delete_transaction(transaction_id: str):
+    try:
+        result = await db.transactions.delete_one({"_id": ObjectId(transaction_id)})
+        if result.deleted_count == 0:
+            raise HTTPException(status_code=404, detail="Transaction not found")
+        return {"message": "Transaction deleted successfully"}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+# Categories Endpoints
+@api_router.get("/categories", response_model=List[Category])
+async def get_categories():
+    categories = await db.categories.find().to_list(1000)
+    return [
+        Category(
+            id=str(c["_id"]),
+            name=c["name"],
+            type=c["type"],
+            isCustom=c.get("isCustom", True),
+            budgetLimit=c.get("budgetLimit"),
+            createdAt=c.get("createdAt", datetime.utcnow())
+        )
+        for c in categories
+    ]
+
+@api_router.post("/categories", response_model=Category)
+async def create_category(category: CategoryCreate):
+    # Check if category with same name exists
+    existing = await db.categories.find_one({"name": category.name})
+    if existing:
+        raise HTTPException(status_code=409, detail="Category already exists")
+    
+    category_dict = category.dict()
+    category_dict["isCustom"] = True
+    category_dict["createdAt"] = datetime.utcnow()
+    
+    result = await db.categories.insert_one(category_dict)
+    
+    return Category(
+        id=str(result.inserted_id),
+        **category.dict(),
+        isCustom=True,
+        createdAt=category_dict["createdAt"]
+    )
+
+@api_router.delete("/categories/{category_id}")
+async def delete_category(category_id: str):
+    try:
+        category = await db.categories.find_one({"_id": ObjectId(category_id)})
+        if not category:
+            raise HTTPException(status_code=404, detail="Category not found")
+        
+        if not category.get("isCustom", True):
+            raise HTTPException(status_code=400, detail="Cannot delete predefined categories")
+        
+        await db.categories.delete_one({"_id": ObjectId(category_id)})
+        return {"message": "Category deleted successfully"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@api_router.put("/categories/{category_id}/budget")
+async def update_category_budget(category_id: str, update: BudgetLimitUpdate):
+    try:
+        result = await db.categories.update_one(
+            {"_id": ObjectId(category_id)},
+            {"$set": {"budgetLimit": update.budgetLimit}}
+        )
+        if result.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Category not found")
+        return {"message": "Budget limit updated successfully"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+# Root endpoint
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
-
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.dict()
-    status_obj = StatusCheck(**status_dict)
-    _ = await db.status_checks.insert_one(status_obj.dict())
-    return status_obj
-
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    status_checks = await db.status_checks.find().to_list(1000)
-    return [StatusCheck(**status_check) for status_check in status_checks]
+    return {"message": "Budget Planner API"}
 
 # Include the router in the main app
 app.include_router(api_router)
