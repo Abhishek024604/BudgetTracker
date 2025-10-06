@@ -172,8 +172,9 @@ const BudgetLimits = () => {
     }
   };
 
-  const totalBudget = expenseCategories.reduce((sum, cat) => sum + (cat.budgetLimit || 0), 0);
+  const categoriesBudgetSum = expenseCategories.reduce((sum, cat) => sum + (cat.budgetLimit || 0), 0);
   const totalSpent = expenseCategories.reduce((sum, cat) => sum + cat.spent, 0);
+  const totalBudget = totalBudgetLimit > 0 ? totalBudgetLimit : categoriesBudgetSum;
   const totalPercentage = totalBudget > 0 ? (totalSpent / totalBudget) * 100 : 0;
 
   if (loading) {
